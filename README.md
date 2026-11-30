@@ -13,7 +13,7 @@ Delivery 1 (frontend only) is tagged `delivery-1`.
 
 | Name | Student ID |
 | --- | --- |
-| Julia Alves Rocha | `TODO` |
+| Julia Alves Rocha | 2025.1.08.015 |
 
 ## How to run
 
