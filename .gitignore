@@ -1,2 +1,12 @@
 .DS_Store
 .vscode/
+
+# Maven build output
+target/
+
+# H2 database files (created on first run)
+data/
+
+# IDE files
+.idea/
+*.iml
