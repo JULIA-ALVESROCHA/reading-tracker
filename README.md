@@ -7,7 +7,7 @@ Delivery 2 adds a **Spring Boot REST API** with an **H2 database stored in a fil
 
 Delivery 1 (frontend only) is tagged `delivery-1`.
 
-**Video:** `TODO: add the video link here`
+**Video:** [demo and code walkthrough (Google Drive)](https://drive.google.com/drive/folders/1hO7J8IeGFdo4YnOPRJ8AOH90JosJXNds?usp=sharing)
 
 ## Team
 
