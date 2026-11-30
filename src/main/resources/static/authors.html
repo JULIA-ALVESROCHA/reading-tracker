@@ -26,11 +26,11 @@
     <button type="button" id="reset-data" class="reset-pill"><span class="reset-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg></span><span class="reset-label" data-i18n="nav.reset"></span></button>
   </aside>
     <main id="main" class="main">
-      <!-- Shown only if JavaScript cannot start (e.g. page opened from file://). ui.js removes it.
+      <!-- Shown only if JavaScript cannot start (e.g. page opened from file:// instead of the server). ui.js removes it.
            This one message stays in HTML because strings.js cannot load in that case. -->
       <div class="boot-notice" id="boot-notice" role="alert">
         <strong>The app could not start.</strong>
-        <p>Open it through a local server, not by double-clicking the file. In Terminal: <code>cd</code> into this folder, run <code>python3 -m http.server 8000</code>, then open <code>http://localhost:8000</code>. Or use VS Code Live Server.</p>
+        <p>Start the application from the project folder with <code>./mvnw spring-boot:run</code> (<code>mvnw.cmd spring-boot:run</code> on Windows), then open <code>http://localhost:8080</code>.</p>
       </div>
       <div class="topbar">
         <form class="search-pill" role="search" id="authors-search-form">

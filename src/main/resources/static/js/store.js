@@ -1,25 +1,14 @@
-// Data access layer. This is the ONLY file that touches localStorage.
-// Every function is async so that, in Delivery 2, this module can be rewritten
-// to call the REST API (fetch("/api/...")) without changing the rest of the code.
-// Data shapes are the same as seed.json. Errors have the same shape as API errors:
-//   { status: 400, message: "Validation failed", errors: [{ field, message }] }
+// Data access layer. This is the ONLY file that talks to the backend.
+// Delivery 2: every function calls the Spring Boot REST API with fetch.
+// URLs are relative (/api/...), because Spring Boot serves this frontend too.
+// Data shapes are the same as seed.json. On failure every function throws an ApiError
+// with the API error body: { status, message, errors: [{ field, message }] }.
 
-import { validateAuthor, validateBook, validateReading, validateTheme } from "./validation.js";
 import { t } from "./strings.js";
 
-const SEED_URL = "data/seed.json";
-const PREFIX = "readingTracker.";
-const KEYS = {
-  seeded: `${PREFIX}seeded`,
-  countries: `${PREFIX}countries`,
-  authors: `${PREFIX}authors`,
-  themes: `${PREFIX}themes`,
-  books: `${PREFIX}books`,
-  readings: `${PREFIX}readings`,
-};
-const COLLECTIONS = ["countries", "authors", "themes", "books", "readings"];
+const API = "/api";
 
-/** Error thrown by store functions, mirroring the API error body. */
+/** Error thrown by store functions, with the same fields as the API error body. */
 export class ApiError extends Error {
   constructor(status, message, errors = []) {
     super(message);
@@ -31,52 +20,30 @@ export class ApiError extends Error {
 
 // ---------- internal helpers ----------
 
-let loading = null;
-
-/** Loads the seed into localStorage on first use only (FR-07). */
-async function ensureLoaded() {
-  if (localStorage.getItem(KEYS.seeded) === "true") return;
-  if (!loading) {
-    loading = loadSeed().finally(() => {
-      loading = null;
-    });
+/**
+ * Sends one HTTP request to the API and returns the parsed JSON (or null for 204).
+ * Any status other than 2xx becomes an ApiError with the body the server sent.
+ */
+async function request(method, path, body) {
+  const options = { method, headers: { Accept: "application/json" } };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
   }
-  await loading;
-}
 
-async function loadSeed() {
-  const response = await fetch(SEED_URL, { cache: "no-store" });
-  if (!response.ok) throw new ApiError(response.status, t("common.loadError"));
-  const seed = await response.json();
-  for (const name of COLLECTIONS) {
-    write(name, Array.isArray(seed[name]) ? seed[name] : []);
+  let response;
+  try {
+    response = await fetch(API + path, options);
+  } catch {
+    throw new ApiError(0, t("common.loadError"));
   }
-  localStorage.setItem(KEYS.seeded, "true");
-}
 
-function read(name) {
-  const raw = localStorage.getItem(KEYS[name]);
-  return raw ? JSON.parse(raw) : [];
-}
-
-function write(name, records) {
-  localStorage.setItem(KEYS[name], JSON.stringify(records));
-}
-
-function nextId(records) {
-  return records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-}
-
-function copy(value) {
-  return structuredClone(value);
-}
-
-function notFound() {
-  return new ApiError(404, t("common.notFound"));
-}
-
-function throwIfInvalid(errors) {
-  if (errors.length) throw new ApiError(400, t("validation.failed"), errors);
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(data?.status ?? response.status, data?.message || t("common.unexpectedError"), data?.errors ?? []);
+  }
+  return data;
 }
 
 function cleanText(value) {
@@ -85,108 +52,61 @@ function cleanText(value) {
   return trimmed === "" ? null : trimmed;
 }
 
-/** Inserts a new record (no id) or replaces an existing one (with id). */
-function upsert(name, record) {
-  const records = read(name);
-  if (record.id == null) {
-    record.id = nextId(records);
-    records.push(record);
-  } else {
-    const index = records.findIndex((r) => r.id === record.id);
-    if (index === -1) throw notFound();
-    records[index] = record;
-  }
-  write(name, records);
-  return copy(record);
-}
-
-function findById(name, id) {
-  const record = read(name).find((r) => r.id === Number(id));
-  if (!record) throw notFound();
-  return copy(record);
-}
-
 // ---------- countries (fixed list) ----------
 
 export async function getCountries() {
-  await ensureLoaded();
-  return read("countries");
+  return request("GET", "/countries");
 }
 
 // ---------- themes ----------
 
 export async function getThemes() {
-  await ensureLoaded();
-  return read("themes");
+  return request("GET", "/themes");
 }
 
-/** Creates a theme. Names are unique ignoring case (409 if it already exists). */
+/** Creates a theme. The API answers 409 if the name already exists (ignoring case). */
 export async function saveTheme(theme) {
-  await ensureLoaded();
-  const record = { id: theme.id ?? null, name: cleanText(theme.name) };
-  const themes = read("themes");
-  const errors = validateTheme(record, { themes });
-  if (errors.some((e) => e.message === t("validation.themeNameDuplicate"))) {
-    throw new ApiError(409, t("validation.themeNameDuplicate"), errors);
-  }
-  throwIfInvalid(errors);
-  return upsert("themes", record);
+  return request("POST", "/themes", { name: cleanText(theme.name) });
 }
 
 // ---------- authors ----------
 
 export async function getAuthors() {
-  await ensureLoaded();
-  return read("authors");
+  return request("GET", "/authors");
 }
 
 export async function getAuthor(id) {
-  await ensureLoaded();
-  return findById("authors", id);
+  return request("GET", `/authors/${id}`);
 }
 
+/** Creates an author (POST) or updates one (PUT) when it has an id. */
 export async function saveAuthor(author) {
-  await ensureLoaded();
-  const record = {
-    id: author.id ?? null,
+  const body = {
     name: cleanText(author.name),
     countryId: author.countryId ?? null,
     birthDate: cleanText(author.birthDate),
     deathDate: cleanText(author.deathDate),
   };
-  throwIfInvalid(validateAuthor(record, { authors: read("authors"), countries: read("countries") }));
-  return upsert("authors", record);
+  return author.id == null ? request("POST", "/authors", body) : request("PUT", `/authors/${author.id}`, body);
 }
 
-/** Deletes an author. 409 if the author is linked to any book (FR-01). */
+/** Deletes an author. The API answers 409 if the author is linked to any book (FR-01). */
 export async function deleteAuthor(id) {
-  await ensureLoaded();
-  const authorId = Number(id);
-  findById("authors", authorId);
-  const linked = read("books").filter((b) => (b.authorIds ?? []).includes(authorId));
-  if (linked.length) {
-    const titles = linked.map((b) => b.title).join(", ");
-    throw new ApiError(409, t("validation.linkedAuthor", linked.length, titles));
-  }
-  write("authors", read("authors").filter((a) => a.id !== authorId));
+  await request("DELETE", `/authors/${id}`);
 }
 
 // ---------- books ----------
 
 export async function getBooks() {
-  await ensureLoaded();
-  return read("books");
+  return request("GET", "/books");
 }
 
 export async function getBook(id) {
-  await ensureLoaded();
-  return findById("books", id);
+  return request("GET", `/books/${id}`);
 }
 
 export async function saveBook(book) {
-  await ensureLoaded();
-  const record = {
-    id: book.id ?? null,
+  const body = {
     title: cleanText(book.title),
     authorIds: [...(book.authorIds ?? [])],
     publicationYear: book.publicationYear ?? null,
@@ -195,41 +115,31 @@ export async function saveBook(book) {
     content: book.content ?? null,
     themeIds: [...(book.themeIds ?? [])],
   };
-  const readings = record.id == null ? [] : read("readings").filter((r) => r.bookId === record.id);
-  throwIfInvalid(validateBook(record, { authors: read("authors"), themes: read("themes"), readings }));
-  return upsert("books", record);
+  return book.id == null ? request("POST", "/books", body) : request("PUT", `/books/${book.id}`, body);
 }
 
-/** Deletes a book and all of its readings (cascade). */
+/** Deletes a book. The API also deletes all of its readings. */
 export async function deleteBook(id) {
-  await ensureLoaded();
-  const bookId = Number(id);
-  findById("books", bookId);
-  write("readings", read("readings").filter((r) => r.bookId !== bookId));
-  write("books", read("books").filter((b) => b.id !== bookId));
+  await request("DELETE", `/books/${id}`);
 }
 
 // ---------- readings ----------
 
 export async function getReadings() {
-  await ensureLoaded();
-  return read("readings");
+  return request("GET", "/readings");
 }
 
 export async function getReadingsByBook(bookId) {
-  await ensureLoaded();
-  return read("readings").filter((r) => r.bookId === Number(bookId));
+  return request("GET", `/books/${bookId}/readings`);
 }
 
 export async function getReading(id) {
-  await ensureLoaded();
-  return findById("readings", id);
+  return request("GET", `/readings/${id}`);
 }
 
+/** Adds a reading to its book (POST /books/{bookId}/readings) or updates one (PUT /readings/{id}). */
 export async function saveReading(reading) {
-  await ensureLoaded();
-  const record = {
-    id: reading.id ?? null,
+  const body = {
     bookId: reading.bookId == null ? null : Number(reading.bookId),
     status: reading.status ?? null,
     yearRead: reading.yearRead ?? null,
@@ -238,22 +148,20 @@ export async function saveReading(reading) {
     priority: reading.priority ?? null,
     notes: cleanText(reading.notes),
   };
-  const book = read("books").find((b) => b.id === record.bookId) ?? null;
-  throwIfInvalid(validateReading(record, { book }));
-  return upsert("readings", record);
+  if (reading.id != null) return request("PUT", `/readings/${reading.id}`, body);
+  if (body.bookId == null) {
+    throw new ApiError(400, t("validation.failed"), [{ field: "bookId", message: t("validation.bookRequired") }]);
+  }
+  return request("POST", `/books/${body.bookId}/readings`, body);
 }
 
 export async function deleteReading(id) {
-  await ensureLoaded();
-  const readingId = Number(id);
-  findById("readings", readingId);
-  write("readings", read("readings").filter((r) => r.id !== readingId));
+  await request("DELETE", `/readings/${id}`);
 }
 
 // ---------- reset (FR-07) ----------
 
-/** Deletes all data and loads the seed again. */
+/** Deletes all data on the server and loads the seed again. */
 export async function resetData() {
-  Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
-  await ensureLoaded();
+  await request("POST", "/reset");
 }

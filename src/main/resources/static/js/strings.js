@@ -31,7 +31,7 @@ export const STRINGS = {
     allStatuses: "All statuses",
     saved: "Saved",
     deleted: "Deleted",
-    loadError: "Could not load the data. Serve this folder with a static server (for example, VS Code Live Server) and check that data/seed.json exists.",
+    loadError: "Could not reach the server. Start the application with ./mvnw spring-boot:run and open http://localhost:8080.",
     unexpectedError: "Something went wrong. Please try again.",
     notFound: "Record not found.",
     required: "required",
