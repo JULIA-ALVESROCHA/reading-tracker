@@ -249,4 +249,5 @@ Only the stack allowed in Section 3: Java 21, Spring Boot 4 (Spring Web, Spring 
 
 | Tool | Used for | Parts affected |
 | --- | --- | --- |
-| Claude (Anthropic) | Generated code from my instructions, explained it, and helped test it. Delivery 1: the frontend structure, forms, validation and styles. Delivery 2: the Spring Boot backend and the switch of the data layer to the API. I reviewed and tested all of it, and I can explain every part. | Delivery 1: `static/*.html`, `static/css/style.css`, `static/js/**`. Delivery 2: `src/main/java/**`, `application.properties`, `pom.xml`, `static/js/store.js`, this README. |
+\| Claude (Anthropic) | helped test and debug it. I reviewed and validated the implementation. | Delivery 1: `static/*.html`, `static/css/style.css`, `static/js/**`. Delivery 2: `src/main/java/**`, `application.properties`, `pom.xml`, `static/js/store.js`, this README. |
+
