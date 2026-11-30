@@ -1,142 +1,142 @@
-# Reading Tracker (Delivery 2: Full stack)
+# Reading Tracker (Entrega 2: Full stack)
 
-Semester assignment for Full Stack Web Development (UNIFAL-MG).
-A web application that replaces a Word reading log with structured data: authors, books and readings (including the wishlist), with consistent input and validation.
+Trabalho semestral da disciplina Desenvolvimento Web Full Stack (UNIFAL-MG).
+Uma aplicação web que substitui um registro de leituras em Word por dados estruturados: autores, livros e leituras (incluindo a lista de desejos), com entrada e validação consistentes.
 
-Delivery 2 adds a **Spring Boot REST API** with an **H2 database stored in a file**. The Delivery 1 frontend (vanilla HTML, CSS and JavaScript) is served by Spring Boot and now reads and writes all data through the API. No application data is kept in `localStorage`.
+A Entrega 2 adiciona uma **API REST em Spring Boot** com um **banco H2 armazenado em arquivo**. O frontend da Entrega 1 (HTML, CSS e JavaScript puros) é servido pelo Spring Boot e agora lê e grava todos os dados pela API. Nenhum dado da aplicação fica no `localStorage`.
 
-Delivery 1 (frontend only) is tagged `delivery-1`.
+A Entrega 1 (somente frontend) está marcada com a tag `delivery-1`.
 
-**Video:** `TODO: add the video link here`
+**Vídeo:** `TODO: adicionar o link do vídeo aqui`
 
-## Team
+## Equipe
 
-| Name | Student ID |
+| Nome | Matrícula |
 | --- | --- |
 | Julia Alves Rocha | `TODO` |
 
-## How to run
+## Como executar
 
-Requirements: **Java 21 or newer** (developed and tested with Java 21). Nothing else needs to be installed. The Maven wrapper downloads Maven and the dependencies on the first run.
+Requisitos: **Java 21 ou superior** (desenvolvido e testado com Java 21). Nada mais precisa ser instalado. O Maven Wrapper baixa o Maven e as dependências na primeira execução.
 
-1. Clone the repository.
+1. Clone o repositório.
    ```bash
    git clone https://github.com/JULIA-ALVESROCHA/reading-tracker.git
    cd reading-tracker
    ```
-2. Start the application with one command.
+2. Inicie a aplicação com um único comando.
    ```bash
    ./mvnw spring-boot:run        # macOS / Linux
    mvnw.cmd spring-boot:run      # Windows
    ```
-3. Open http://localhost:8080.
+3. Acesse http://localhost:8080.
 
-On the first run the database is empty, so `src/main/resources/seed.json` is loaded into it. Later runs keep your changes and never load the seed again.
+Na primeira execução o banco está vazio, então `src/main/resources/seed.json` é carregado nele. As execuções seguintes mantêm suas alterações e nunca carregam o seed de novo.
 
-- **Reset data** (header button) deletes all data and loads the seed again. After a reset the records come back with new, higher IDs. This is expected: the database never reuses IDs.
-- **To start over with IDs from 1:** stop the application, delete the `data/` folder, and start it again.
-- **H2 console (optional):** http://localhost:8080/h2-console, JDBC URL `jdbc:h2:file:./data/readingtracker`, user `sa`, empty password.
+- **Reset data** (botão no cabeçalho) apaga todos os dados e carrega o seed novamente. Depois de um reset, os registros voltam com IDs novos e maiores. Isso é esperado: o banco nunca reutiliza IDs.
+- **Para recomeçar com IDs a partir de 1:** pare a aplicação, apague a pasta `data/` e inicie de novo.
+- **Console do H2 (opcional):** http://localhost:8080/h2-console, JDBC URL `jdbc:h2:file:./data/readingtracker`, usuário `sa`, senha vazia.
 
-Tested in Chrome (desktop and a 390 px phone viewport).
+Testado no Chrome (desktop e viewport de celular com 390 px).
 
-## Architecture
+## Arquitetura
 
 ```
-Browser (static/*.html + js)  --fetch /api/...-->  Controllers  -->  Services  -->  Repositories  -->  H2 (./data)
-                                                    (HTTP only)      (rules)        (Spring Data JPA)
+Navegador (static/*.html + js)  --fetch /api/...-->  Controllers  -->  Services  -->  Repositories  -->  H2 (./data)
+                                                      (só HTTP)        (regras)       (Spring Data JPA)
 ```
 
-| Layer | Package | Responsibility |
+| Camada | Pacote | Responsabilidade |
 | --- | --- | --- |
-| Controllers | `controller` | Map HTTP methods and paths to service calls, set status codes (200, 201, 204). No business rules. |
-| Services | `service` | All Section 4 rules, the status workflow, unique names, linked author check, cascade delete. Map entities to DTOs inside a transaction. |
-| Repositories | `repository` | One `JpaRepository` per entity. Spring Data generates the SQL. |
-| Entities | `model` | `Country`, `Theme`, `Author`, `Book`, `Reading` (`@Entity`). Book to Author and Book to Theme are many-to-many. |
-| DTOs and mapper | `dto`, `mapper` | Request and response bodies use the `seed.json` shapes (`authorIds`, `themeIds`, `bookId`, `countryId`). Entities are never sent directly. |
-| Errors | `exception` | `GlobalExceptionHandler` (`@RestControllerAdvice`) turns exceptions into the Section 7 error format. |
-| Seed | `seed` | `SeedRunner` (`CommandLineRunner`) loads the seed only when the database is empty. `SeedService` is reused by `POST /api/reset`. |
+| Controllers | `controller` | Mapeiam métodos e caminhos HTTP para chamadas de serviço e definem os códigos de status (200, 201, 204). Sem regras de negócio. |
+| Services | `service` | Todas as regras da Seção 4, o fluxo de status, nomes únicos, verificação de autor vinculado e exclusão em cascata. Convertem entidades em DTOs dentro de uma transação. |
+| Repositories | `repository` | Um `JpaRepository` por entidade. O Spring Data gera o SQL. |
+| Entidades | `model` | `Country`, `Theme`, `Author`, `Book`, `Reading` (`@Entity`). Livro com Autor e Livro com Tema são muitos para muitos. |
+| DTOs e mapper | `dto`, `mapper` | Os corpos de requisição e resposta usam os formatos do `seed.json` (`authorIds`, `themeIds`, `bookId`, `countryId`). Entidades nunca são enviadas diretamente. |
+| Erros | `exception` | `GlobalExceptionHandler` (`@RestControllerAdvice`) transforma exceções no formato de erro da Seção 7. |
+| Seed | `seed` | `SeedRunner` (`CommandLineRunner`) carrega o seed apenas quando o banco está vazio. `SeedService` é reutilizado por `POST /api/reset`. |
 
-### Persistence
+### Persistência
 
-- `spring.datasource.url=jdbc:h2:file:./data/readingtracker` stores the database in a file, so data survives a restart.
-- `spring.jpa.hibernate.ddl-auto=update` creates the tables from the entities.
-- `data/` is in `.gitignore`.
-- The seed is read with Jackson 3 (`tools.jackson.databind`). Seed IDs are not copied: the database generates IDs, and a `Map` from each seed ID to the saved entity links books to authors and themes, and readings to books. Insert order: countries, themes, authors, books, readings.
+- `spring.datasource.url=jdbc:h2:file:./data/readingtracker` armazena o banco em arquivo, então os dados sobrevivem a um reinício.
+- `spring.jpa.hibernate.ddl-auto=update` cria as tabelas a partir das entidades.
+- `data/` está no `.gitignore`.
+- O seed é lido com Jackson 3 (`tools.jackson.databind`). Os IDs do seed não são copiados: o banco gera os IDs, e um `Map` de cada ID do seed para a entidade salva liga livros a autores e temas, e leituras a livros. Ordem de inserção: países, temas, autores, livros, leituras.
 
-### Frontend integration
+### Integração com o frontend
 
-Only `js/store.js` changed. Every function calls the API with `fetch` and relative URLs (`/api/books`), and throws an `ApiError` with the server's error body. The forms already show each `errors[]` message next to its field, as in Delivery 1.
+Só o `js/store.js` mudou. Cada função chama a API com `fetch` e URLs relativas (`/api/books`) e lança um `ApiError` com o corpo de erro do servidor. Os formulários já mostram cada mensagem de `errors[]` ao lado do seu campo, como na Entrega 1.
 
-## Project structure
+## Estrutura do projeto
 
 ```
 reading-tracker/
-├── pom.xml, mvnw, mvnw.cmd, .mvn/        Maven wrapper (one command to run)
+├── pom.xml, mvnw, mvnw.cmd, .mvn/        Maven Wrapper (um comando para executar)
 └── src/main/
     ├── java/br/edu/unifal/readingtracker/
     │   ├── ReadingTrackerApplication.java
     │   ├── controller/   AuthorController, BookController, ReadingController,
     │   │                 ThemeController, CountryController, ResetController
     │   ├── service/      AuthorService, BookService, ReadingService, ThemeService,
-    │   │                 CountryService, DomainRules (controlled values and shared checks)
-    │   ├── repository/   one JpaRepository per entity
+    │   │                 CountryService, DomainRules (valores controlados e verificações compartilhadas)
+    │   ├── repository/   um JpaRepository por entidade
     │   ├── model/        Country, Theme, Author, Book, Reading
     │   ├── dto/          AuthorDto, BookDto, ReadingDto, ThemeDto, CountryDto,
     │   │                 ApiErrorDto, FieldErrorDto, SeedData
-    │   ├── mapper/       DtoMapper (entity to DTO)
-    │   ├── exception/    NotFound, Conflict, Validation exceptions and GlobalExceptionHandler
+    │   ├── mapper/       DtoMapper (entidade para DTO)
+    │   ├── exception/    exceções NotFound, Conflict, Validation e GlobalExceptionHandler
     │   └── seed/         SeedRunner, SeedService
     └── resources/
         ├── application.properties
         ├── seed.json
-        └── static/       the Delivery 1 frontend
+        └── static/       o frontend da Entrega 1
             ├── index.html, books.html, book.html, authors.html
             ├── css/style.css
-            └── js/  store.js (API calls), validation.js, constants.js, strings.js,
+            └── js/  store.js (chamadas à API), validation.js, constants.js, strings.js,
                      ui.js, render.js, sort.js, forms/, pages/
 ```
 
-## Pages
+## Páginas
 
-| Page | File | What it does |
+| Página | Arquivo | O que faz |
 | --- | --- | --- |
-| Home / Reading log | `index.html` | Search, status chips, a shelf of recently read books, a summary banner, the full reading log (sortable by title, authors, status, year read and grade) and a Wishlist side panel with a quick "add to wishlist" box. |
-| Books | `books.html` | All books as drawn covers, with search and sorting. Create a book (with an optional first reading). |
-| Book | `book.html?id=…` | Cover, details, edit and delete the book, add / edit / delete its readings. |
-| Authors | `authors.html` | Create, edit and delete authors. |
+| Início / Registro de leituras | `index.html` | Busca, chips de status, uma estante de livros lidos recentemente, um banner de resumo, o registro completo de leituras (ordenável por título, autores, status, ano de leitura e nota) e um painel lateral de Lista de desejos com uma caixa rápida de "adicionar à lista de desejos". |
+| Livros | `books.html` | Todos os livros como capas desenhadas, com busca e ordenação. Cadastro de livro (com uma primeira leitura opcional). |
+| Livro | `book.html?id=…` | Capa, detalhes, edição e exclusão do livro, e adicionar / editar / excluir suas leituras. |
+| Autores | `authors.html` | Cadastrar, editar e excluir autores. |
 
-The covers are drawn with CSS (no images). Each book gets one of six colors from its ID. On phones the sidebar becomes a bottom bar, tables become cards, and the side panel moves below the log.
+As capas são desenhadas com CSS (sem imagens). Cada livro recebe uma de seis cores com base no seu ID. No celular, a barra lateral vira uma barra inferior, as tabelas viram cards e o painel lateral vai para baixo do registro.
 
-## REST API
+## API REST
 
-All bodies are JSON with the same shapes as `seed.json`.
+Todos os corpos são JSON com os mesmos formatos do `seed.json`.
 
-| Method | Path | Purpose | Success |
+| Método | Caminho | Finalidade | Sucesso |
 | --- | --- | --- | --- |
-| GET | `/api/authors` | List authors | 200 |
-| POST | `/api/authors` | Create an author | 201 |
-| GET | `/api/authors/{id}` | Read one author | 200 |
-| PUT | `/api/authors/{id}` | Update an author | 200 |
-| DELETE | `/api/authors/{id}` | Delete an author (409 if linked to a book) | 204 |
-| GET | `/api/books` | List books | 200 |
-| POST | `/api/books` | Create a book | 201 |
-| GET | `/api/books/{id}` | Read one book | 200 |
-| PUT | `/api/books/{id}` | Update a book | 200 |
-| DELETE | `/api/books/{id}` | Delete a book and its readings | 204 |
-| GET | `/api/books/{id}/readings` | List a book's readings | 200 |
-| POST | `/api/books/{id}/readings` | Add a reading to a book | 201 |
-| GET | `/api/readings` | List all readings (reading log) | 200 |
-| GET | `/api/readings/{id}` | Read one reading (extra) | 200 |
-| PUT | `/api/readings/{id}` | Update a reading | 200 |
-| DELETE | `/api/readings/{id}` | Delete a reading | 204 |
-| GET | `/api/themes` | List themes | 200 |
-| POST | `/api/themes` | Create a theme (409 if the name exists) | 201 |
-| GET | `/api/countries` | List countries (fixed list) | 200 |
-| POST | `/api/reset` | Delete all data and load the seed again | 204 |
+| GET | `/api/authors` | Listar autores | 200 |
+| POST | `/api/authors` | Criar um autor | 201 |
+| GET | `/api/authors/{id}` | Buscar um autor | 200 |
+| PUT | `/api/authors/{id}` | Atualizar um autor | 200 |
+| DELETE | `/api/authors/{id}` | Excluir um autor (409 se estiver vinculado a um livro) | 204 |
+| GET | `/api/books` | Listar livros | 200 |
+| POST | `/api/books` | Criar um livro | 201 |
+| GET | `/api/books/{id}` | Buscar um livro | 200 |
+| PUT | `/api/books/{id}` | Atualizar um livro | 200 |
+| DELETE | `/api/books/{id}` | Excluir um livro e suas leituras | 204 |
+| GET | `/api/books/{id}/readings` | Listar as leituras de um livro | 200 |
+| POST | `/api/books/{id}/readings` | Adicionar uma leitura a um livro | 201 |
+| GET | `/api/readings` | Listar todas as leituras (registro de leituras) | 200 |
+| GET | `/api/readings/{id}` | Buscar uma leitura (extra) | 200 |
+| PUT | `/api/readings/{id}` | Atualizar uma leitura | 200 |
+| DELETE | `/api/readings/{id}` | Excluir uma leitura | 204 |
+| GET | `/api/themes` | Listar temas | 200 |
+| POST | `/api/themes` | Criar um tema (409 se o nome já existir) | 201 |
+| GET | `/api/countries` | Listar países (lista fixa) | 200 |
+| POST | `/api/reset` | Apagar todos os dados e carregar o seed novamente | 204 |
 
-Errors: **400** invalid data, **404** unknown ID, **409** duplicate author or theme name, or deleting an author linked to a book.
+Erros: **400** dados inválidos, **404** ID desconhecido, **409** nome de autor ou tema duplicado, ou exclusão de um autor vinculado a um livro.
 
-### Error format
+### Formato de erro
 
 ```json
 {
@@ -149,13 +149,13 @@ Errors: **400** invalid data, **404** unknown ID, **409** duplicate author or th
 }
 ```
 
-404 and 409 use the same format with an empty `errors` list:
+404 e 409 usam o mesmo formato, com a lista `errors` vazia:
 
 ```json
 { "status": 409, "message": "Author is linked to 1 book: O Alquimista", "errors": [] }
 ```
 
-### Example: authors
+### Exemplo: autores
 
 `POST /api/authors`
 
@@ -163,13 +163,13 @@ Errors: **400** invalid data, **404** unknown ID, **409** duplicate author or th
 { "name": "Clarice Lispector", "countryId": 3, "birthDate": "1920-12-10", "deathDate": "1977-12-09" }
 ```
 
-Response `201 Created`
+Resposta `201 Created`
 
 ```json
 { "id": 102, "name": "Clarice Lispector", "countryId": 3, "birthDate": "1920-12-10", "deathDate": "1977-12-09" }
 ```
 
-### Example: books
+### Exemplo: livros
 
 `PUT /api/books/57`
 
@@ -180,7 +180,7 @@ Response `201 Created`
 }
 ```
 
-Response `200 OK`
+Resposta `200 OK`
 
 ```json
 {
@@ -189,7 +189,7 @@ Response `200 OK`
 }
 ```
 
-### Example: readings
+### Exemplo: leituras
 
 `POST /api/books/57/readings`
 
@@ -197,13 +197,13 @@ Response `200 OK`
 { "status": "Read", "yearRead": 2026, "grade": 8.5, "recommendedBy": null, "priority": null, "notes": "Second reading" }
 ```
 
-Response `201 Created`
+Resposta `201 Created`
 
 ```json
 { "id": 144, "bookId": 57, "status": "Read", "yearRead": 2026, "grade": 8.5, "recommendedBy": null, "priority": null, "notes": "Second reading" }
 ```
 
-An invalid reading, for example `{ "status": "Read", "grade": 7.3 }`, returns `400`:
+Uma leitura inválida, por exemplo `{ "status": "Read", "grade": 7.3 }`, retorna `400`:
 
 ```json
 {
@@ -216,38 +216,37 @@ An invalid reading, for example `{ "status": "Read", "grade": 7.3 }`, returns `4
 }
 ```
 
-IDs in the examples are the ones after a first run. After a reset they are higher. The frontend never hard-codes IDs.
+Os IDs dos exemplos são os de uma primeira execução. Depois de um reset, eles são maiores. O frontend nunca usa IDs fixos no código.
 
-## Requirement checklist
+## Checklist de requisitos
 
-| ID | Requirement | Status | Notes |
+| ID | Requisito | Status | Observações |
 | --- | --- | --- | --- |
-| FR-01 | Manage authors | Implemented | Create, view, edit, delete through the API. Name unique ignoring case (409). Nationality from the fixed country list. Deleting a linked author returns 409 with a message naming the books, shown in a dialog. |
-| FR-02 | Manage books | Implemented | Create, view, edit, delete. Authors and themes only from existing records (checked on the server). New themes created on the spot with `POST /api/themes`. |
-| FR-03 | Manage readings | Implemented | Add, edit and delete readings. The new book form has an optional first reading section: one Save creates the book (`POST /api/books`) and its reading (`POST /api/books/{id}/readings`). Deleting a book deletes its readings on the server, after a confirmation that says how many. |
-| FR-04 | Status workflow | Implemented | Want to read, Reading, Paused, Read, Abandoned. The server enforces the same rules as the form: year read required for Read, optional for Abandoned, empty otherwise; grade only for Read or Abandoned; priority only for Want to read. |
-| FR-05 | Reading log | Implemented | Data from `GET /api/readings`. Every column sortable. Missing values show "-" and sort last. Default: year read (most recent first), then ID. |
-| FR-06 | Validation | Implemented | Every Section 4 rule is checked in the form and again in the services. A rejected request returns 400 with field messages, shown next to each field. |
-| FR-07 | Seed data and reset | Implemented | Seed loaded into H2 only when the database is empty. Data survives an application restart. Reset data calls `POST /api/reset`. |
-| FR-08 | Filters and search | Partially implemented (optional) | In the frontend: search by title or author and status chips on the reading log; search on books and authors. |
-| FR-09 | Wishlist | Implemented (optional) | Side panel with Want to read readings sorted by priority, showing who recommended each book. |
-| FR-18 | DTOs and global error handling | Implemented (optional) | The API never exposes entities: DTO records and `DtoMapper`. All exceptions handled in `GlobalExceptionHandler` (`@RestControllerAdvice`). |
+| FR-01 | Gerenciar autores | Implementado | Criar, visualizar, editar e excluir pela API. Nome único ignorando maiúsculas e minúsculas (409). Nacionalidade da lista fixa de países. Excluir um autor vinculado retorna 409 com uma mensagem que cita os livros, exibida em um diálogo. |
+| FR-02 | Gerenciar livros | Implementado | Criar, visualizar, editar e excluir. Autores e temas só a partir de registros existentes (verificado no servidor). Novos temas criados na hora com `POST /api/themes`. |
+| FR-03 | Gerenciar leituras | Implementado | Adicionar, editar e excluir leituras. O formulário de novo livro tem uma seção opcional de primeira leitura: um único Salvar cria o livro (`POST /api/books`) e sua leitura (`POST /api/books/{id}/readings`). Excluir um livro exclui suas leituras no servidor, após uma confirmação que informa quantas são. |
+| FR-04 | Fluxo de status | Implementado | Want to read, Reading, Paused, Read, Abandoned. O servidor aplica as mesmas regras do formulário: ano de leitura obrigatório para Read, opcional para Abandoned e vazio nos demais; nota só para Read ou Abandoned; prioridade só para Want to read. |
+| FR-05 | Registro de leituras | Implementado | Dados de `GET /api/readings`. Todas as colunas ordenáveis. Valores ausentes aparecem como "-" e ficam por último na ordenação. Padrão: ano de leitura (mais recente primeiro), depois ID. |
+| FR-06 | Validação | Implementado | Cada regra da Seção 4 é verificada no formulário e de novo nos services. Uma requisição rejeitada retorna 400 com mensagens por campo, exibidas ao lado de cada campo. |
+| FR-07 | Dados iniciais e reset | Implementado | Seed carregado no H2 apenas quando o banco está vazio. Os dados sobrevivem a um reinício da aplicação. Reset data chama `POST /api/reset`. |
+| FR-08 | Filtros e busca | Parcialmente implementado (opcional) | No frontend: busca por título ou autor e chips de status no registro de leituras; busca em livros e autores. |
+| FR-09 | Lista de desejos | Implementado (opcional) | Painel lateral com as leituras Want to read ordenadas por prioridade, mostrando quem recomendou cada livro. |
+| FR-18 | DTOs e tratamento global de erros | Implementado (opcional) | A API nunca expõe entidades: records DTO e `DtoMapper`. Todas as exceções tratadas no `GlobalExceptionHandler` (`@RestControllerAdvice`). |
 
-### Validation rules covered (FR-06)
+### Regras de validação cobertas (FR-06)
 
-- **Author:** name required and unique (ignoring case); nationality from the fixed list; birth date valid and not in the future; death date valid, not in the future, and after the birth date.
-- **Book:** title required; authors only from existing records, no duplicates; publication year an integer, not 0, not in the future, negative for BC, and not later than any year read of its readings; form, mode and content from their lists; themes from existing records, no duplicates.
-- **Reading:** book required; status required and from the list; year read required for Read, optional for Abandoned, empty otherwise, not in the future and not earlier than the publication year; grade only for Read or Abandoned, 0.0 to 10.0 in steps of 0.5; priority only for Want to read.
+- **Autor:** nome obrigatório e único (ignorando maiúsculas e minúsculas); nacionalidade da lista fixa; data de nascimento válida e não futura; data de falecimento válida, não futura e posterior à data de nascimento.
+- **Livro:** título obrigatório; autores só de registros existentes, sem duplicatas; ano de publicação inteiro, diferente de 0, não futuro, negativo para a.C. e não posterior a nenhum ano de leitura das suas leituras; forma, modo e conteúdo das suas listas; temas de registros existentes, sem duplicatas.
+- **Leitura:** livro obrigatório; status obrigatório e da lista; ano de leitura obrigatório para Read, opcional para Abandoned e vazio nos demais, não futuro e não anterior ao ano de publicação; nota só para Read ou Abandoned, de 0.0 a 10.0 em passos de 0.5; prioridade só para Want to read.
 
-The same rules live in the services (`AuthorService`, `BookService`, `ReadingService`, `ThemeService` and `DomainRules`), with the same messages as `js/strings.js`.
+As mesmas regras ficam nos services (`AuthorService`, `BookService`, `ReadingService`, `ThemeService` e `DomainRules`), com as mesmas mensagens de `js/strings.js`.
 
-## Libraries
+## Bibliotecas
 
-Only the stack allowed in Section 3: Java 21, Spring Boot 4 (Spring Web, Spring Data JPA), H2 and its console module. No frontend frameworks or build tools. No extra libraries needed approval.
+Somente a stack permitida na Seção 3: Java 21, Spring Boot 4 (Spring Web, Spring Data JPA), H2 e seu módulo de console. Sem frameworks de frontend nem ferramentas de build. Nenhuma biblioteca extra precisou de aprovação.
 
-## AI usage
+## Uso de IA
 
-| Tool | Used for | Parts affected |
+| Ferramenta | Usada para | Partes afetadas |
 | --- | --- | --- |
-\| Claude (Anthropic) | helped test and debug it. I reviewed and validated the implementation. | Delivery 1: `static/*.html`, `static/css/style.css`, `static/js/**`. Delivery 2: `src/main/java/**`, `application.properties`, `pom.xml`, `static/js/store.js`, this README. |
-
+| Claude (Anthropic) | ajudou a testar e depurar. Revisei e validei a implementação. | Entrega 1: `static/*.html`, `static/css/style.css`, `static/js/**`. Entrega 2: `src/main/java/**`, `application.properties`, `pom.xml`, `static/js/store.js`, este README. |
