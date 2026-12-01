@@ -7,7 +7,7 @@ A Entrega 2 adiciona uma **API REST em Spring Boot** com um **banco H2 armazenad
 
 A Entrega 1 (somente frontend) está marcada com a tag `delivery-1`.
 
-**Vídeo:** `TODO: adicionar o link do vídeo aqui`
+**Vídeo:** [demonstração e explicação do código (Google Drive)](https://drive.google.com/drive/folders/1hO7J8IeGFdo4YnOPRJ8AOH90JosJXNds?usp=sharing)
 
 ## Equipe
 
